@@ -43,6 +43,8 @@ Since the answers were not available, I made the following assumptions:
 
 InvoiceCheck is a web-based automated invoice verification system developed using Python and Flask.
 
+It allows users to upload PDF invoices, extract important invoice information, validate financial details, identify duplicate invoices, and review verification results through a dashboard.
+
 ### Features
 
 - Upload individual PDF invoices.
@@ -67,10 +69,12 @@ InvoiceCheck is a web-based automated invoice verification system developed usin
 | Flask | Web application framework |
 | PyMuPDF | PDF text extraction |
 | SQLite | Database |
-| HTML, CSS, JavaScript | Frontend |
+| HTML | Webpage structure |
+| CSS | User interface styling |
+| JavaScript | Frontend functionality |
 | ReportLab | PDF report generation |
 | Gunicorn | Production server |
-| Render | Deployment |
+| Render | Application deployment |
 | GitHub | Source code management |
 
 ### Project structure
@@ -124,11 +128,15 @@ pip install -r requirements.txt
 python web_app.py
 ```
 
-Open `http://127.0.0.1:5000` in your browser.
+Open the following URL in your browser:
+
+```text
+http://127.0.0.1:5000
+```
 
 ## How I checked it works
 
-I tested the application using multiple PDF invoices, including valid invoices, invoices with incorrect information, and invoices with missing details.
+I tested the application using multiple PDF invoices, including valid invoices, invoices with incorrect information, invoices with missing details, and duplicate invoices.
 
 ### Verification log
 
@@ -143,6 +151,7 @@ I tested the application using multiple PDF invoices, including valid invoices, 
 | 7 | Uploading sample_invoice.pdf again | Duplicate detected |
 | 8 | normal_invoice.pdf | Line-item extraction incomplete; Needs Human Review |
 | 9 | normal_invoice1.pdf | Safe to Review; all 9 checks passed |
+| 10 | Sunrise Furniture Works (SFW-2026-088) | Manually rejected; dashboard statistics updated |
 
 ### What the tool got wrong and how I checked it
 
@@ -152,8 +161,9 @@ I tested the application using multiple PDF invoices, including valid invoices, 
 - **Normal invoice with incomplete extraction:** The system could not extract sufficient line-item information. Rather than treating it as fully verified, it required human review.
 - **Messy invoice layout:** The system extracted sufficient information and passed the implemented checks.
 - **Duplicate invoice:** I uploaded an already processed invoice again and checked that the system detected the duplicate.
+- **Manual rejection:** I selected the Sunrise Furniture Works invoice and manually rejected it. I verified that the status changed to Rejected and the dashboard statistics were updated.
 
-The tests helped identify both successful validation cases and situations where automated extraction needs human assistance.
+These tests helped identify both successful validation cases and situations where automated extraction needs human assistance.
 
 ## How I used AI tools
 
@@ -171,6 +181,14 @@ AI assistance included:
 
 I reviewed and tested the implementation rather than relying blindly on generated suggestions. The final responsibility for the submitted code and project decisions remains mine.
 
+## Known limitations
+
+- Scanned PDFs and image-based invoices are not supported because OCR is not implemented.
+- Complex invoice layouts may result in incomplete data extraction.
+- The current GST validation logic assumes an 18% GST rate.
+- Some invoices may require manual verification when information is missing or unclear.
+- The current deployment uses SQLite. Data persistence across Render instance restarts or redeployments is not guaranteed on the free instance.
+
 ## What I'd do next with more time
 
 If I had additional development time, I would:
@@ -186,11 +204,11 @@ If I had additional development time, I would:
 
 ## Demo
 
-**Live Application:** [ADD YOUR GENERATED RENDER URL AFTER DEPLOYMENT]
+**Live Application:** https://invoicecheck-qlxp.onrender.com
 
 **GitHub Repository:** https://github.com/meghana3147/InvoiceCheck
 
-**Demo Video:** [ADD YOUR 3–5 MINUTE VIDEO LINK]
+**Demo Video:** [Add your 3–5 minute video link]
 
 ---
 
