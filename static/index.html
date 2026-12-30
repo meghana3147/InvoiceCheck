@@ -1,0 +1,623 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InvoiceCheck</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#061026;color:#e8ecf8;font:13px Inter,system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:254px;flex:none;background:#050d20;border-right:1px solid #152242;padding:22px 17px;display:flex;flex-direction:column}
+.logo{font-size:17px;font-weight:600;margin:4px 20px 40px}
+.logo b{display:inline-block;border:2px solid #fff;border-radius:8px;padding:0 6px;margin-right:12px}
+nav a{display:flex;gap:13px;padding:11px 14px;margin-bottom:4px;border-radius:7px;color:#c3cbe0;text-decoration:none;font-size:14px}
+nav a.on{background:#14285a;color:#5b8cff}
+.plan{border:1px solid #1a2a4f;background:#0a1530;border-radius:9px;padding:15px;margin-top:40px;line-height:2}
+main{flex:1;min-width:0}
+header{height:68px;border-bottom:1px solid #152242;display:flex;justify-content:flex-end;align-items:center;gap:13px;padding:0 24px}
+button,.btn,input,select{font:inherit;color:#e8ecf8;background:#0a1530;border:1px solid #223461;border-radius:7px;padding:9px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+.primary{background:#3164e8;border-color:#3164e8}
+.av{background:#17316e;border-radius:50%;padding:9px}
+#view{padding:20px 31px}
+h1{font-size:24px;margin:4px 0 6px}
+h3{font-size:14px;font-weight:600;margin-bottom:14px}
+.mut{color:#8c97b5}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px;flex-wrap:wrap}
+.grid{display:grid;gap:14px;margin-bottom:15px;grid-template-columns:repeat(4,1fr)}
+.three{grid-template-columns:1.15fr 1fr 1.1fr}
+.card{background:#09142f;border:1px solid #1a2a4f;border-radius:8px;padding:18px;margin-bottom:15px;overflow-x:auto}
+.grid .card{margin:0}
+.stat{display:flex;gap:16px;min-height:123px;padding:23px 20px}
+.ic{width:45px;height:45px;border-radius:12px;background:#132756;color:#5b8cff;display:grid;place-items:center;font-size:21px;flex:none}
+.stat strong{display:block;font-size:26px;margin:5px 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;color:#8c97b5;text-align:left;background:#0d1a3a}
+td,th{padding:12px;border-bottom:1px solid #152242}
+.tag{padding:4px 9px;border-radius:6px;font-size:12px}
+.g{color:#4fd1a1;background:#0c2b35}
+.p{color:#a78bfa;background:#1d1a4a}
+.y{color:#f2c14e;background:#2d2620}
+.bar{height:7px;border-radius:5px;background:#17264a;flex:1;min-width:70px}
+.bar i{display:block;height:100%;border-radius:5px;background:#3b74f5}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:21px}
+.donut{width:158px;height:158px;border-radius:50%;display:grid;place-items:center;flex:none}
+.donut div{width:122px;height:122px;border-radius:50%;background:#09142f;display:grid;place-content:center;text-align:center;font-size:22px}
+pre{white-space:pre-wrap;color:#aab4d0;overflow-wrap:anywhere}
+svg{width:100%}
+button:disabled{opacity:.5;cursor:not-allowed}
+.upload-results{margin-top:15px}
+.upload-progress{color:#5b8cff;margin:10px 0}
+.file-input{width:100%;max-width:100%;padding:14px}
+@media(max-width:1100px){.grid,.three{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){aside{display:none}.grid,.three{grid-template-columns:1fr}#view{padding:14px}header{padding:0 12px}}
+</style>
+</head>
+
+<body>
+<aside>
+<div class="logo"><b>✓</b>InvoiceCheck</div>
+<nav id="nav"></nav>
+<div class="plan" id="plan"></div>
+<p class="mut" style="margin-top:auto">© 2026 InvoiceCheck</p>
+</aside>
+
+<main>
+<header>
+<button id="count"></button>
+<a class="btn primary" href="#Upload">+ Upload</a>
+<span class="av">AD</span>
+</header>
+<div id="view"></div>
+</main>
+
+<script>
+const PAGES={
+Overview:'▦',
+Upload:'⇪',
+Documents:'▤',
+'Validation Rules':'☑',
+'Data Extraction':'⇄',
+History:'↺',
+Batch:'≡',
+API:'⚿',
+Settings:'⚙'
+};
+
+let all=[],last=[],q='',st='',days=0;
+let uploading=false;
+
+const $=s=>document.querySelector(s);
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+
+const num=v=>{
+const n=Number(v);
+return Number.isFinite(n)?n:0;
+};
+
+const money=v=>'₹'+num(v).toLocaleString('en-IN',{
+minimumFractionDigits:2,
+maximumFractionDigits:2
+});
+
+const pct=(n,d)=>d?+(100*n/d).toFixed(1):0;
+
+const card=(h,b)=>`<div class="card"><h3>${h}</h3>${b}</div>`;
+
+const getItems=r=>Array.isArray(r?.line_items)?r.line_items:[];
+
+const getChecks=r=>Array.isArray(r?.checks)?r.checks:[];
+
+const getDate=v=>{
+if(!v)return 'Not available';
+const d=new Date(String(v).replace(' ','T'));
+return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString('en-IN');
+};
+
+async function api(url,options={}){
+const response=await fetch(url);
+let data;
+
+try{
+data=await response.json();
+}catch{
+throw new Error('The server returned an invalid response.');
+}
+
+if(!response.ok){
+throw new Error(data.error||data.message||`Server error (${response.status})`);
+}
+
+return data;
+}
+
+async function post(url,body,headers={}){
+const response=await fetch(url,{
+method:'POST',
+body,
+headers:{
+'X-App':'1',
+...headers
+}
+});
+
+let data;
+
+try{
+data=await response.json();
+}catch{
+throw new Error('The server returned an invalid response.');
+}
+
+if(!response.ok){
+throw new Error(data.error||data.message||`Server error (${response.status})`);
+}
+
+return data;
+}
+
+const tag=s=>{
+const cls=['Approved','Safe to Review'].includes(s)?'g':
+s==='Rejected'?'y':'p';
+
+return `<span class="tag ${cls}">${esc(s||'Unknown')}</span>`;
+};
+
+const table=rows=>rows.length?
+`<table>
+<tr>
+<th>Invoice number</th>
+<th>Supplier</th>
+<th>Invoice date</th>
+<th>Total amount</th>
+<th>Status</th>
+<th>Checks passed</th>
+<th>Actions</th>
+</tr>
+${rows.map(r=>{
+const score=Math.max(0,Math.min(100,num(r.score)));
+
+return `<tr>
+<td>▤ &nbsp;${esc(r.invoice_number||'Missing')}</td>
+<td>${esc(r.vendor||'Unknown')}</td>
+<td>${esc(getDate(r.invoice_date))}</td>
+<td>${money(r.total)}</td>
+<td>${tag(r.status)}</td>
+<td>
+<div class="row" style="margin:0">
+${score}%
+<div class="bar"><i style="width:${score}%"></i></div>
+</div>
+</td>
+<td><a class="btn" href="#view-${encodeURIComponent(r.id)}">👁</a></td>
+</tr>`;
+}).join('')}
+</table>`
+:'<p class="mut">No invoices yet. Upload a PDF to see it here.</p>';
+
+function chart(rows){
+const d={};
+
+rows.forEach(r=>{
+const raw=r.created_at;
+const date=raw?String(raw).slice(0,10):'Unknown date';
+
+if(!d[date])d[date]=[];
+d[date].push(num(r.score));
+});
+
+const k=Object.keys(d).sort();
+
+if(!k.length)return '<p class="mut">No data yet.</p>';
+
+const p=k.map((x,i)=>[
+40+(k.length>1?i*350/(k.length-1):175),
+140-d[x].reduce((a,b)=>a+b,0)/d[x].length*1.3
+]);
+
+return `<svg viewBox="0 0 400 165" fill="#8c97b5" font-size="10">
+${[0,50,100].map(v=>`
+<text x="0" y="${143-v*1.3}">${v}%</text>
+<path d="M35 ${140-v*1.3}H395" stroke="#1a2a4f"/>
+`).join('')}
+<polyline fill="none" stroke="#3b74f5" stroke-width="2"
+points="${p.map(a=>a.join(',')).join(' ')}"/>
+${p.map(a=>`<circle cx="${a[0]}" cy="${a[1]}" r="3" fill="#5b8cff"/>`).join('')}
+<text x="40" y="160">${esc(k[0])}</text>
+<text x="335" y="160">${esc(k[k.length-1])}</text>
+</svg>`;
+}
+
+function overview(){
+const rows=all.filter(r=>{
+if(!days)return true;
+if(!r.created_at)return false;
+
+const date=new Date(String(r.created_at).replace(' ','T'));
+return !Number.isNaN(date.getTime())&&Date.now()-date.getTime()<days*864e5;
+});
+
+const n=rows.length;
+const passed=rows.filter(r=>r.status==='Safe to Review').length;
+const approved=rows.filter(r=>r.status==='Approved').length;
+const rv=rows.filter(r=>r.status==='Needs Human Review').length;
+const rj=rows.filter(r=>r.status==='Rejected').length;
+
+const ok=passed+approved;
+const a=pct(ok,n);
+const b=pct(ok+rv,n);
+
+const average=n?pct(rows.reduce((s,r)=>s+num(r.score),0),n*100):0;
+
+const stat=(i,l,v,s)=>`
+<div class="card stat">
+<span class="ic">${i}</span>
+<div>${l}<strong>${v}</strong><span class="mut">${s}</span></div>
+</div>`;
+
+return `
+<div class="top">
+<div>
+<span class="mut">Welcome back</span>
+<h1>Invoice Validation Overview</h1>
+<span class="mut">Monitor invoice data accuracy and validation performance</span>
+</div>
+<select onchange="days=Number(this.value);render()">
+${[[0,'All time'],[7,'Last 7 days'],[30,'Last 30 days']].map(o=>
+`<option value="${o[0]}" ${days===o[0]?'selected':''}>${o[1]}</option>`
+).join('')}
+</select>
+</div>
+
+<div class="grid">
+${stat('▤','Invoices Processed',n,money(rows.reduce((s,r)=>s+num(r.total),0))+' total value')}
+${stat('⛨','Average Checks Passed',average+'%','average validation score')}
+${stat('☆','Passed or Approved',ok,a+'% of total')}
+${stat('⚠','Exceptions',rv+rj,pct(rv+rj,n)+'% of total')}
+</div>
+
+<div class="grid three">
+${card('Validation Accuracy Over Time',chart(rows))}
+${card('Validation Results',`
+<div class="row">
+<div class="donut" style="background:${n?
+`conic-gradient(#3b74f5 0 ${a}%,#8b6cf0 ${a}% ${b}%,#f2c14e ${b}% 100%)`
+:'#17264a'}">
+<div>${n}<small class="mut">Total</small></div>
+</div>
+<div style="line-height:1.9">
+<span style="color:#5b8cff">●</span> Passed or approved<br>
+${ok} (${a}%)<br>
+<span style="color:#8b6cf0">●</span> Needs review<br>
+${rv} (${pct(rv,n)}%)<br>
+<span style="color:#f2c14e">●</span> Rejected<br>
+${rj} (${pct(rj,n)}%)
+</div>
+</div>
+`)}
+${card('Checks Passed Distribution',
+[[95,101,'95–100%'],[80,95,'80–94%'],[50,80,'50–79%'],[0,50,'0–49%']].map(([l,h,t])=>{
+const c=rows.filter(r=>num(r.score)>=l&&num(r.score)<h).length;
+return `<div class="row">
+<span style="width:65px">${t}</span>
+<div class="bar"><i style="width:${pct(c,n)}%"></i></div>
+${c} (${pct(c,n)}%)
+</div>`;
+}).join('')
+)}
+</div>
+
+${card('Recent Documents <a href="#Documents" style="float:right;color:#5b8cff">View all documents →</a>',table(rows.slice(0,5)))}
+
+<div class="card top">
+<div>
+<h3 style="margin:0">⛨ Smart validation, trusted results</h3>
+<span class="mut">Every invoice is checked before a person approves it.</span>
+</div>
+<a class="btn" style="color:#5b8cff" href="#Validation Rules">View Validation Rules ›</a>
+</div>`;
+}
+
+function docs(){
+const f=all.filter(r=>
+(`${r.vendor||''} ${r.invoice_number||''}`).toLowerCase().includes(q.toLowerCase())&&
+(!st||r.status===st)
+);
+return table(f);
+}
+
+function detail(r){
+if(!r)return '<p>Invoice not found.</p>';
+
+const open=['Safe to Review','Needs Human Review'].includes(r.status);
+const items=getItems(r);
+const cs=getChecks(r);
+
+return `
+<h1>${esc(r.vendor||'Unknown supplier')} ${tag(r.status)}</h1>
+<p class="mut">
+${esc(r.invoice_number||'Missing number')} ·
+Invoice date ${esc(getDate(r.invoice_date))} ·
+Subtotal ${money(r.subtotal)} ·
+Tax ${money(r.tax)} ·
+Total ${money(r.total)}
+</p>
+<br>
+${card('Line items',items.length?`
+<table>
+<tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr>
+${items.map(i=>`
+<tr>
+<td>${esc(i.Item??i.item??'')}</td>
+<td>${esc(i.Quantity??i.quantity??'')}</td>
+<td>${money(i.Price??i.price)}</td>
+<td>${money(i.Amount??i.amount)}</td>
+</tr>`).join('')}
+</table>`:'<p class="mut">No line items were extracted.</p>')}
+${card('Verification checks',checks(cs))}
+${card('Human review',open?`
+<input id="why" placeholder="Reason for rejection">
+<button class="primary" onclick="decide(${Number(r.id)},'Approved')">Approve</button>
+<button onclick="decide(${Number(r.id)},'Rejected')">Reject</button>
+`:`${esc(r.status)} on ${esc(r.reviewed_at||'Not available')} ${esc(r.rejection_reason||'')}`)}
+<a class="btn" href="/api/report/${encodeURIComponent(r.id)}.pdf">Download PDF report</a>
+`;
+}
+
+const checks=c=>c.length?
+c.map(x=>`
+<p style="margin:8px 0">
+${x.Status==='Passed'?'✅':'⚠️'}
+<b>${esc(x.Check||'Validation check')}</b>:
+${esc(x.Message||'No message')}
+</p>`).join('')
+:'<p class="mut">No verification checks available.</p>';
+
+const results=()=>last.map(x=>
+card(esc(x.name||'Uploaded file'),
+x.error?`<p class="mut">${esc(x.error)}</p>`:
+`<p>${tag(x.status||'Unknown')} ${esc(x.message||'')}</p>${checks(x.checks||[])}`)
+).join('');
+
+function drop(m){
+return `
+<div class="card">
+<h3>${m?'Batch PDF Upload':'Upload Invoice PDF'}</h3>
+<p class="mut" style="margin-bottom:14px">
+${m?'Select multiple invoice PDFs together for batch verification.':'Select one invoice PDF to verify.'}
+</p>
+<input
+class="file-input"
+id="invoiceFiles"
+type="file"
+accept=".pdf,application/pdf"
+${m?'multiple':''}
+onchange="upload(this.files)"
+${uploading?'disabled':''}
+>
+<p class="mut" style="margin-top:10px">
+${m?'You can select multiple PDFs using Ctrl or Shift.':'Only PDF files are supported.'}
+</p>
+<div id="uploadProgress" class="upload-progress"></div>
+</div>
+<div class="upload-results">${results()}</div>`;
+}
+
+const views={
+Overview:overview,
+Upload:()=>drop(false),
+Batch:()=>drop(true),
+
+Documents:()=>`
+<div class="top">
+<input placeholder="Search supplier or number" value="${esc(q)}"
+oninput="q=this.value;$('#list').innerHTML=docs()">
+<select onchange="st=this.value;$('#list').innerHTML=docs()">
+${['','Safe to Review','Needs Human Review','Approved','Rejected'].map(s=>
+`<option value="${esc(s)}" ${s===st?'selected':''}>${s||'All statuses'}</option>`
+).join('')}
+</select>
+<a class="btn" href="/api/export.csv">Download CSV</a>
+</div>
+<div class="card" id="list">${docs()}</div>
+`,
+
+'Validation Rules':()=>card('Rules applied to every invoice',[
+'Vendor, invoice number, date and total are present',
+'Invoice number has a valid format',
+'Subtotal plus tax equals the total',
+'GST is checked against the configured validation rate',
+'Quantity × price equals each line amount, and lines add up to the subtotal',
+'The invoice is not a duplicate'
+].map(x=>`<p style="margin:10px 0">✓ ${x}</p>`).join('')),
+
+'Data Extraction':()=>last.filter(x=>!x.error).map(x=>
+card(esc(x.name),`<pre>${esc(x.text||'No extracted text available.')}</pre>`)
+).join('')||'<p class="mut">Upload an invoice to see its extracted text.</p>',
+
+History:()=>card('Reviewed invoices',table(all.filter(r=>r.reviewed_at))),
+
+API:()=>card('Endpoints',`
+<pre>
+GET  /api/invoices
+POST /api/upload (file)
+POST /api/decision/ID
+POST /api/clear
+GET  /api/export.csv
+GET  /api/report/ID.pdf
+</pre>`),
+
+Settings:()=>card('Delete all invoice records',`
+<p class="mut">This cannot be undone.</p><br>
+<input id="sure" placeholder="Type DELETE">
+<button onclick="wipe()">Delete records</button>
+`)
+};
+
+function render(){
+const h=decodeURIComponent(location.hash.slice(1))||'Overview';
+
+if(h.startsWith('view-')){
+const id=h.slice(5);
+const r=all.find(x=>String(x.id)===id);
+$('#view').innerHTML=detail(r);
+}else{
+$('#view').innerHTML=(views[h]||overview)();
+}
+
+$('#nav').innerHTML=Object.entries(PAGES).map(([p,i])=>
+`<a class="${p===h?'on':''}" href="#${p}">
+<span>${i}</span>${p}
+</a>`).join('');
+
+$('#count').textContent=all.length+' invoices';
+
+$('#plan').innerHTML=`
+<b>Workspace</b><br>
+<span class="mut">Saved in database</span><br>
+${all.length} invoices
+`;
+}
+
+async function load(){
+try{
+const data=await api('/api/invoices');
+
+if(!Array.isArray(data)){
+throw new Error('Invalid invoice data received from server.');
+}
+
+all=data;
+render();
+}catch(error){
+$('#view').innerHTML=`
+<div class="card">
+<h3>Unable to load invoices</h3>
+<p class="mut">${esc(error.message)}</p>
+<button class="primary" onclick="load()">Retry</button>
+</div>`;
+}
+}
+
+async function upload(files){
+if(uploading)return;
+if(!files||!files.length)return;
+
+const selected=Array.from(files);
+uploading=true;
+last=[];
+
+render();
+
+const progress=$('#uploadProgress');
+if(progress)progress.textContent=`Preparing ${selected.length} PDF file(s)...`;
+
+for(let i=0;i<selected.length;i++){
+const f=selected[i];
+
+if(!f.name.toLowerCase().endsWith('.pdf')){
+last.push({
+name:f.name,
+error:'Only PDF files are allowed.'
+});
+continue;
+}
+
+if(progress){
+progress.textContent=`Processing ${i+1} of ${selected.length}: ${f.name}`;
+}
+
+const data=new FormData();
+data.append('file',f);
+
+try{
+const response=await post('/api/upload',data);
+
+last.push({
+name:f.name,
+...response
+});
+}catch(error){
+last.push({
+name:f.name,
+error:error.message||'Upload failed.'
+});
+}
+}
+
+uploading=false;
+
+await load();
+
+const h=decodeURIComponent(location.hash.slice(1))||'Overview';
+
+if(h==='Batch'||h==='Upload'){
+render();
+}
+
+alert(`Finished processing ${selected.length} selected file(s). Check the results on this page.`);
+}
+
+async function decide(id,d){
+try{
+const reason=d==='Rejected'?($('#why')?.value.trim()||''):'';
+
+if(d==='Rejected'&&!reason){
+alert('Please enter a rejection reason.');
+return;
+}
+
+const response=await post(
+'/api/decision/'+id,
+JSON.stringify({decision:d,reason}),
+{'Content-Type':'application/json'}
+);
+
+if(response.ok===false){
+throw new Error(response.message||'Unable to update invoice.');
+}
+
+alert(response.message||'Invoice decision updated.');
+await load();
+location.hash='view-'+id;
+}catch(error){
+alert(error.message);
+}
+}
+
+async function wipe(){
+const input=$('#sure');
+
+if(!input||input.value!=='DELETE'){
+alert('Type DELETE to confirm.');
+return;
+}
+
+if(!confirm('Are you sure you want to delete all invoice records?')){
+return;
+}
+
+try{
+const response=await post('/api/clear');
+
+if(response.ok===false){
+throw new Error(response.message||'Unable to clear records.');
+}
+
+last=[];
+alert(response.message||'Invoice records cleared.');
+await load();
+}catch(error){
+alert(error.message);
+}
+}
+
+window.onhashchange=render;
+
+load();
+</script>
+</body>
+</html>
